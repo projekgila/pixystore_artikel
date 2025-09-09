@@ -1,0 +1,275 @@
+---
+interface Props {
+  title?: string;
+  description?: string;
+  canonical?: string;
+  pubDate?: string | Date;
+  updatedDate?: string | Date;
+  cover?: { src: string; alt?: string };
+  images?: string[]; // daftar url gambar untuk OG/JSON-LD
+}
+
+const {
+  title = 'Portal Game Mobile - Tips, Review, Tier List',
+  description = 'Website artikel seputar game online, fokus mobile: tips & trick, review, meta, tier list, dan berita terbaru.',
+  canonical,
+  pubDate,
+  updatedDate,
+  cover,
+  images = [],
+} = Astro.props;
+
+const site = Astro.site ? Astro.site.origin : '';
+const url = canonical ?? (site ? new URL(Astro.url.pathname, site).href : Astro.url.pathname);
+const ogImage = cover?.src ? (site ? new URL(cover.src, site).href : cover.src) : undefined;
+const allImages = images.length > 0 ? images : (ogImage ? [ogImage] : []);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': pubDate ? 'BlogPosting' : 'WebPage',
+  headline: title,
+  description,
+  image: allImages.length ? allImages : undefined,
+  datePublished: pubDate ? new Date(pubDate).toISOString() : undefined,
+  dateModified: (updatedDate ?? pubDate) ? new Date(updatedDate ?? (pubDate as Date)).toISOString() : undefined,
+  mainEntityOfPage: url,
+};
+import SearchBar from '../components/SearchBar.astro';
+---
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+
+    {/* Set tema secepat mungkin untuk hindari FOUC */}
+    <script>
+      {`try {
+        const s = localStorage.getItem('theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (s === 'dark' || (!s && prefersDark)) document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+      } catch (e) {}`}
+    </script>
+
+    <meta property="og:type" content={pubDate ? 'article' : 'website'} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    {allImages.slice(1).map((img) => (
+      <meta property="og:image" content={img} />
+    ))}
+    <meta property="og:url" content={url} />
+
+    <meta name="twitter:card" content={allImages.length ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {allImages[0] && <meta name="twitter:image" content={allImages[0]} />}
+
+    <script type="application/ld+json">
+      {JSON.stringify(jsonLd)}
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/styles/global.css" />
+    <!-- Tambahkan atau ganti script tema ini (gunakan hanya satu script tema di layout ini) -->
+    <script is:inline>
+      (function () {
+        const STORAGE_KEY = 'theme'; // 'light' | 'dark' | 'system'
+        const doc = document.documentElement;
+        const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    
+        function applyTheme(mode) {
+          const isDark = mode === 'dark' || (mode === 'system' && mql.matches);
+          doc.classList.toggle('dark', isDark);
+        }
+    
+        function getSaved() {
+          try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
+        }
+    
+        function save(mode) {
+          try {
+            if (mode === 'system') {
+              localStorage.removeItem(STORAGE_KEY);
+            } else {
+              localStorage.setItem(STORAGE_KEY, mode);
+            }
+          } catch {}
+        }
+    
+        // Inisialisasi: pakai preferensi user, kalau belum ada -> 'system'
+        const saved = getSaved(); // null | 'light' | 'dark' | 'system'
+        const initial = saved || 'system';
+        applyTheme(initial);
+    
+        // Sinkron dengan perubahan sistem hanya jika mode 'system'
+        function watchSystemChanges(active) {
+          if (!mql) return;
+          if (active) {
+            try {
+              mql.addEventListener('change', handleSystemChange);
+            } catch {
+              mql.onchange = handleSystemChange;
+            }
+          } else {
+            try {
+              mql.removeEventListener('change', handleSystemChange);
+            } catch {
+              // tak apa jika tidak didukung
+            }
+          }
+        }
+    
+        function handleSystemChange() {
+          // Saat mode system, re-apply sesuai OS
+          const pref = getSaved() || 'system';
+          if (pref === 'system') applyTheme('system');
+        }
+    
+        watchSystemChanges(initial === 'system');
+    
+        // Expose ke tombol switcher Anda
+        window.__setTheme = function (mode) {
+          // mode: 'light' | 'dark' | 'system'
+          save(mode);
+          applyTheme(mode);
+          watchSystemChanges(mode === 'system');
+        };
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen bg-white text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">
+    <header class="sticky top-0 z-50 border-b border-black/10 dark:border-white/10 bg-white/80 dark:bg-gray-900/80 backdrop-blur supports-[backdrop-filter]:bg-white/60">
+      <div class="mx-auto max-w-6xl px-4">
+        <div class="flex h-16 items-center justify-between">
+          <!-- Kiri: Logo Website -->
+          <a href="/" class="flex items-center gap-2 group" aria-label="Beranda">
+            <img src="https://res.cloudinary.com/dwlaojylg/image/upload/v1756802945/pixy_logo_2_3_byb1ra.png" alt="Logo" class="h-8 w-full transition-transform group-hover:scale-105" />
+          </a>
+    
+          <!-- Tengah: Navigasi -->
+          <nav class="hidden md:flex items-center gap-6">
+            <a href="/" class="font-medium text-gray-700 hover:text-black dark:text-gray-200 dark:hover:text-white transition-colors">
+              Beranda
+            </a>
+            <div class="w-64 lg:w-80">
+              <SearchBar />
+            </div>
+          </nav>
+          <!-- CTA Navbar (desktop) -->
+          <a
+            href="https://pixystore.id/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold
+                     text-white bg-primary hover:bg-black transition-colors
+                     ring-1 ring-black/10 dark:ring-white/10 shadow-sm"
+          >
+            Top-Up Disini
+          </a>
+        </nav>
+    
+        <!-- Kanan: Theme Switch (Dark / Auto / Light) -->
+        <div class="flex items-center">
+          <div class="inline-flex rounded-full bg-gray-100 dark:bg-gray-800 p-1 shadow-inner ring-1 ring-black/5 dark:ring-white/10">
+            <button
+              type="button"
+              class="px-3 py-1 text-sm rounded-full text-gray-700 hover:text-white hover:bg-brand-800 dark:text-gray-200 dark:hover:bg-brand-400 transition-colors"
+              onclick="window.__setTheme('dark')"
+              aria-label="Mode Gelap"
+              title="Dark"
+            >
+              🌙
+            </button>
+            <button
+              type="button"
+              class="px-3 py-1 text-sm rounded-full text-gray-700 hover:text-white hover:bg-brand-800 dark:text-gray-200 dark:hover:bg-brand-400 transition-colors"
+              onclick="window.__setTheme('system')"
+              aria-label="Ikuti Sistem"
+              title="Auto"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                   class="inline-block h-4 w-4 align-[-2px]" fill="currentColor" aria-hidden="true">
+                 <path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5v2h3a1 1 0 1 1 0 2H7a1 1 0 1 1 0-2h3v-2H5a2 2 0 0 1-2-2V5zm2 0v10h14V5H5z"/>
+               </svg>
+            </button>
+            <button
+              type="button"
+              class="px-3 py-1 text-sm rounded-full text-gray-700 hover:text-white hover:bg-brand-800 dark:text-gray-200 dark:hover:bg-brand-400 transition-colors"
+              onclick="window.__setTheme('light')"
+              aria-label="Mode Terang"
+              title="Light"
+            >
+              ☀️
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <!-- SearchBar untuk mobile -->
+    <div class="md:hidden px-4 pt-3">
+      <SearchBar />
+    </div>
+    <main class="mx-auto max-w-4xl px-4 py-8">
+      <slot />
+    </main>
+
+    <!-- Floating Button Top-Up -->
+<div class="fixed bottom-6 right-6 z-50 md:hidden">
+  <a
+    href="https://pixystore.id/"
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Top-Up di PixyStore"
+    class="group inline-flex items-center gap-2 rounded-full px-5 py-3 font-semibold
+           text-white bg-primary bg-gradient-to-r from-primary to-accent
+           hover:from-black hover:to-black dark:hover:from-black dark:hover:to-black
+           shadow-lg ring-1 ring-black/10 dark:ring-white/10
+           transition-all duration-200 hover:scale-[1.02]
+           focus:outline-none focus:ring-2 focus:ring-black/40 dark:focus:ring-white/30"
+  >
+    <!-- Ikon keranjang -->
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+         class="h-5 w-5 opacity-90 group-hover:opacity-100" fill="currentColor" aria-hidden="true">
+      <path d="M7 4a1 1 0 0 0-1 1v1H3a1 1 0 1 0 0 2h1l1.6 8A2 2 0 0 0 7.57 18H18a2 2 0 0 0 1.96-1.59l1.2-6A2 2 0 0 0 19.2 8H8V5a1 1 0 0 0-1-1zM8 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/>
+    </svg>
+    <span>Top-Up Disini</span>
+  </a>
+</div>
+
+    <footer class="border-t border-slate-200 dark:border-slate-700/60">
+      <div class="mx-auto max-w-4xl px-4 py-6 text-sm text-slate-500 dark:text-slate-400">
+        © {new Date().getFullYear()} GameMobile.id — Semua hak cipta dilindungi
+      </div>
+    </footer>
+
+    {/* Script toggle tema (sinkron ikon & localStorage) */}
+    <script>
+      {`(function(){
+        const key='theme';
+        const root=document.documentElement;
+        const btn=document.getElementById('theme-toggle');
+        const sun=document.getElementById('icon-sun');
+        const moon=document.getElementById('icon-moon');
+        function sync(){
+          const isDark = root.classList.contains('dark');
+          if(sun&&moon){
+            sun.classList.toggle('hidden', !isDark);
+            moon.classList.toggle('hidden', isDark);
+          }
+        }
+        sync();
+        btn?.addEventListener('click', () => {
+          const isDark = root.classList.toggle('dark');
+          localStorage.setItem(key, isDark ? 'dark' : 'light');
+          sync();
+        });
+      })();`}
+    </script>
+  </body>
+</html>

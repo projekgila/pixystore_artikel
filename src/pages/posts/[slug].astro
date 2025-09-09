@@ -1,0 +1,101 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getEntryBySlug } from 'astro:content';
+import ArticleBanners from '../../components/ArticleBanners.astro';
+
+export async function getStaticPaths() {
+  const { getCollection } = await import('astro:content');
+  const posts = await getCollection('posts', (p) => !p.data.draft);
+  return posts.map((p) => ({
+    params: { slug: p.slug },
+    props: { post: p },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = await post.render();
+
+const cover = post.data.cover
+  ? { src: post.data.cover.src, alt: post.data.cover.alt ?? post.data.title }
+  : undefined;
+
+// Fallback banners untuk selalu ada minimal 2 gambar
+const defaultBanners = [
+  { src: '/images/banner-magic-chess-1.svg', alt: 'Banner Magic Chess' },
+  { src: '/images/banner-magic-chess-2.svg', alt: 'Strategi Magic Chess' },
+];
+
+const banners = (post.data.banners ?? [])
+  .map((b: any) => ({ src: b.src, alt: b.alt ?? post.data.title }))
+  .concat(cover ? [{ src: cover.src, alt: cover.alt }] : [])
+  .filter(Boolean);
+
+const ensuredBanners = (banners.length >= 2 ? banners : banners.concat(defaultBanners)).slice(0, Math.max(2, banners.length));
+const imagesForSeo = ensuredBanners.map(b => (Astro.site ? new URL(b.src, Astro.site.origin).href : b.src));
+---
+
+<BaseLayout
+  title={post.data.title}
+  description={post.data.description}
+  canonical={post.data.canonical}
+  pubDate={post.data.pubDate}
+  cover={cover}
+  images={imagesForSeo}
+>
+  <!-- Banner akan disisipkan via DOM: 1 di bawah H1, 1 di tengah artikel -->
+  <article id="article-content" class="content">
+    <Content />
+  </article>
+
+  <!-- Template Banner 1 (di bawah judul) -->
+  <template id="tpl-banner-1">
+    <figure class="my-6">
+      <div class="banner-239">
+        <img src={ensuredBanners[0]?.src} alt={ensuredBanners[0]?.alt ?? post.data.title} class="banner-img" loading="lazy" />
+      </div>
+    </figure>
+  </template>
+
+  <!-- Template Banner 2 (tengah artikel) -->
+  <template id="tpl-banner-2">
+    <figure class="my-6">
+      <div class="banner-239">
+        <img src={ensuredBanners[1]?.src} alt={ensuredBanners[1]?.alt ?? post.data.title} class="banner-img" loading="lazy" />
+      </div>
+    </figure>
+  </template>
+
+  <script is:inline>
+    // Sisipkan banner setelah H1 dan di tengah artikel
+    (function () {
+      const root = document.getElementById('article-content');
+      if (!root) return;
+
+      const insertAfter = (node, el) => node?.parentNode?.insertBefore(el, node.nextSibling);
+
+      // Banner 1: tepat di bawah H1 (fallback: prepend di awal artikel)
+      const h1 = root.querySelector('h1');
+      const tpl1 = /** @type {HTMLTemplateElement | null} */ (document.getElementById('tpl-banner-1'));
+      if (tpl1 && tpl1.content && tpl1.content.firstElementChild) {
+        const el1 = /** @type {HTMLElement} */ (tpl1.content.firstElementChild.cloneNode(true));
+        if (h1) insertAfter(h1, el1);
+        else root.prepend(el1);
+      }
+
+      // Banner 2: di tengah artikel
+      const tpl2 = /** @type {HTMLTemplateElement | null} */ (document.getElementById('tpl-banner-2'));
+      const blocks = Array.from(root.children).filter((n) => n.tagName !== 'SCRIPT' && n.tagName !== 'TEMPLATE');
+      if (tpl2 && tpl2.content && blocks.length > 4) {
+        // target kira-kira di tengah, setelah elemen ke-N
+        const mid = Math.floor(blocks.length / 2);
+        const target = blocks[mid - 1] || blocks[0];
+        const el2 = /** @type {HTMLElement} */ (tpl2.content.firstElementChild.cloneNode(true));
+        insertAfter(target, el2);
+      } else if (tpl2 && tpl2.content) {
+        // fallback: jika konten pendek, letakkan di akhir artikel
+        const el2 = /** @type {HTMLElement} */ (tpl2.content.firstElementChild.cloneNode(true));
+        root.appendChild(el2);
+      }
+    })();
+  </script>
+</BaseLayout>

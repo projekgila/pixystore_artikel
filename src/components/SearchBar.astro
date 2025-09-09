@@ -1,0 +1,108 @@
+---
+const { className = '' } = Astro.props as { className?: string };
+const uid = Math.random().toString(36).slice(2, 9);
+---
+<div class={`relative ${className} select-none`}>
+  <form action="/search" method="GET" class="relative">
+    <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-gray-500 dark:text-gray-400">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M21 20.3 16.7 16a8 8 0 1 0-.7.7L20.3 21a.5.5 0 0 0 .7-.7zM10 17a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/>
+      </svg>
+    </span>
+    <input
+      id={`search-${uid}`}
+      name="q"
+      placeholder="Cari artikel..."
+      autocomplete="off"
+      class="w-full rounded-full bg-gray-100 dark:bg-gray-800 pl-9 pr-3 py-2 text-sm
+             text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400
+             ring-1 ring-gray-300 dark:ring-gray-700 focus:outline-none
+             focus:ring-2 focus:ring-black dark:focus:ring-white transition"
+    />
+  </form>
+
+  <div
+    id={`search-results-${uid}`}
+    class="absolute left-0 right-0 z-50 mt-2 hidden rounded-xl border border-gray-200 dark:border-gray-700
+           bg-white dark:bg-gray-900 shadow-xl overflow-hidden"
+    role="listbox"
+  ></div>
+</div>
+
+<script>
+  {`
+  (function () {
+    // Ambil UID dari server -> tanam sebagai literal agar tidak ReferenceError di client
+    const uid = document.currentScript?.closest('[data-uid]')?.getAttribute('data-uid') || '';
+    if (!uid || uid === 'undefined') return;
+  
+    const input = document.getElementById('search-' + uid);
+    const panel = document.getElementById('search-results-' + uid);
+    if (!input || !panel) return;
+  
+    let index = [];
+    let loaded = false;
+    let t;
+  
+    async function ensure() {
+      if (loaded) return;
+      try {
+        const res = await fetch('/search.json');
+        index = await res.json();
+        loaded = true;
+      } catch (err) {
+        console.error('[Search] Gagal memuat index:', err);
+        index = [];
+        loaded = true;
+      }
+    }
+  
+    function search(q) {
+      const k = q.toLowerCase();
+      return index
+        .map(p => {
+          let score = 0;
+          if (p.title?.toLowerCase().includes(k)) score += 3;
+          if (p.description?.toLowerCase().includes(k)) score += 1;
+          if ((p.tags || []).some(t => String(t).toLowerCase().includes(k))) score += 2;
+          return { p, score };
+        })
+        .filter(x => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 6)
+        .map(x => x.p);
+    }
+  
+    function render(items) {
+      if (!items.length) {
+        panel.innerHTML = '<div class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">Tidak ada hasil</div>';
+        panel.classList.remove('hidden');
+        return;
+      }
+      panel.innerHTML = items.map(it => \`
+        <a href="/posts/\${it.slug}" class="block px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+          <div class="text-sm font-semibold text-gray-900 dark:text-gray-100 line-clamp-1">\${it.title}</div>
+          <div class="mt-0.5 text-xs text-gray-600 dark:text-gray-400 line-clamp-2">\${it.description || ''}</div>
+          \${(it.tags||[]).length ? '<div class="mt-1 flex flex-wrap gap-1">' + (it.tags||[]).slice(0,4).map(t => '<span class="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">' + t + '</span>').join('') + '</div>' : ''}
+        </a>\`).join('');
+      panel.classList.remove('hidden');
+    }
+  
+    function handle() {
+      clearTimeout(t);
+      t = setTimeout(async () => {
+        const q = input.value.trim();
+        if (q.length < 2) { panel.classList.add('hidden'); return; }
+        await ensure();
+        render(search(q));
+      }, 80);
+    }
+  
+    input.addEventListener('input', handle);
+    input.addEventListener('focus', handle);
+    document.addEventListener('click', (e) => {
+      if (!panel.contains(e.target) && e.target !== input) panel.classList.add('hidden');
+    });
+  })();
+  `}
+</script>

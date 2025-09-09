@@ -1,0 +1,56 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+
+const q = (Astro.url.searchParams.get('q') || '').toString().trim();
+const ql = q.toLowerCase();
+const posts = await getCollection('posts', (p) => !p.data.draft);
+
+const results = q
+  ? posts.filter((p) =>
+      p.data.title.toLowerCase().includes(ql) ||
+      p.data.description.toLowerCase().includes(ql) ||
+      (p.data.tags || []).some((t) => t.toLowerCase().includes(ql))
+    )
+  : [];
+---
+
+<BaseLayout title={q ? `Cari: ${q}` : 'Cari Artikel'} description="Pencarian artikel di GameMobile.id">
+  <section class="mx-auto max-w-3xl">
+    <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Pencarian</h1>
+    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Ketik kata kunci untuk menemukan artikel.</p>
+
+    <div class="mt-4">
+      <!-- SearchBar di halaman khusus -->
+      <div class="w-full">
+        <!-- Form sederhana agar submit tetap ke halaman ini -->
+        <form action="/search" method="GET" class="relative">
+          <input
+            type="text" name="q" value={q} placeholder="Cari artikel..."
+            class="w-full rounded-full bg-gray-100 dark:bg-gray-800 pl-4 pr-3 py-2 text-sm
+                   text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400
+                   ring-1 ring-gray-300 dark:ring-gray-700 focus:outline-none
+                   focus:ring-2 focus:ring-black dark:focus:ring-white transition"
+          />
+        </form>
+      </div>
+    </div>
+
+    <div class="mt-6 space-y-4">
+      {q && results.length === 0 && (
+        <div class="text-gray-600 dark:text-gray-400">Tidak ada artikel yang cocok untuk “{q}”.</div>
+      )}
+      {results.map(({ slug, data }) => (
+        <a href={`/posts/${slug}`} class="block rounded-xl border border-gray-200 dark:border-gray-700
+                                         bg-white dark:bg-gray-900 p-4 hover:shadow-md transition">
+          <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{data.title}</h2>
+          <p class="mt-1 text-sm text-gray-700 dark:text-gray-300">{data.description}</p>
+          <div class="mt-2 text-xs text-gray-600 dark:text-gray-400">
+            {new Date(data.pubDate).toLocaleDateString('id-ID')}
+            {data.tags?.length ? ` • ${data.tags.join(', ')}` : ''}
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+</BaseLayout>
